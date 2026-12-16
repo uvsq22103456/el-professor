@@ -147,6 +147,8 @@ const TODAY=()=>ymd(new Date());
 const nf=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR',minimumFractionDigits:0,maximumFractionDigits:2});
 const eur=v=>nf.format(Math.round((v||0)*100)/100);
 const dur=m=>m<60?m+' min':Math.floor(m/60)+'h'+(m%60?pad(m%60):'');
+const endT=(s,m)=>{const[a,b]=s.split(':').map(Number),t=a*60+b+m;return pad(Math.floor(t/60)%24)+':'+pad(t%60)};
+const mins=(s,e)=>{const f=x=>{const[a,b]=x.split(':').map(Number);return a*60+b};return f(e)-f(s)};
 const fD=(d,o)=>d.toLocaleDateString('fr-FR',o);
 const uid=p=>p+'_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const COLORS=['#c2185b','#7b5ea7','#2e7d6f','#d9822b','#3b6fb6','#b5485d','#5f8a3a','#8d6e63'];
@@ -163,6 +165,7 @@ function save(doc){S[doc.t][doc.id]=doc;render();
   if(mode==='db'){queue[doc.id]=(queue[doc.id]||Promise.resolve()).then(()=>db.doc(base+'/'+doc.id).set(doc)).catch(()=>toast("Pas enregistré, réessaie"))}else persistLocal()}
 function del(doc){delete S[doc.t][doc.id];render();
   if(mode==='db'){queue[doc.id]=(queue[doc.id]||Promise.resolve()).then(()=>db.doc(base+'/'+doc.id).delete()).catch(()=>toast("Pas supprimé, réessaie"))}else persistLocal()}
+function dump(){return JSON.stringify(Object.values(S).flatMap(o=>Object.values(o)))}
 function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>t.hidden=true,2600)}
 
 const students=()=>Object.values(S.st).filter(s=>!s.arch).sort((a,b)=>a.name.localeCompare(b.name));
@@ -190,7 +193,7 @@ function header(){const a=month,b=new Date(a.getFullYear(),a.getMonth()+1,0);con
 
 function card(o){const st=S.st[o.st]||{};OCC[o.key]=o;const past=o.date<=TODAY();
   const tag=o.status==='cancel'?(o.paid?'<span class="tag ok">annulé · payé</span>':'<span class="tag ko">annulé</span>'):o.ag?'<span class="tag ag">agence</span>':o.paid?'<span class="tag ok">payé</span>':past?'<span class="tag wait">à encaisser</span>':'';
-  return `<button class="c ${o.status} ${o.hol?'inhol':''}" data-occ="${esc(o.key)}" style="--c:${esc(st.color||COLORS[0])}"><span class="t">${esc(o.start)}<small>${dur(o.dur)}</small></span><span class="n">${esc(st.name)}<small>${esc(st.level||'')}${o.extra?' · ponctuel':''}</small></span><span class="p"><span>${eur(o.price)}</span><br>${tag}</span></button>`}
+  return `<button class="c ${o.status} ${o.hol?'inhol':''}" data-occ="${esc(o.key)}" style="--c:${esc(st.color||COLORS[0])}"><span class="t">${esc(o.start)}<small>→ ${endT(o.start,o.dur)}</small></span><span class="n">${esc(st.name)}<small>${[st.level,dur(o.dur),o.extra?'ponctuel':''].filter(Boolean).map(esc).join(' · ')}</small></span><span class="p"><span>${eur(o.price)}</span><br>${tag}</span></button>`}
 
 function vAgenda(){const end=addD(week,6);const list=occs(week,end);const s=stats(list),ag=agS(list);s.n+=ag.n;const t=TODAY();
   let h=`<div class="bar"><button class="nav" data-wk="-1" aria-label="Semaine précédente">‹</button><h2>${fD(week,{day:'numeric',month:'short'})} – ${fD(end,{day:'numeric',month:'short'})}</h2><button class="nav" data-wk="1" aria-label="Semaine suivante">›</button></div>
@@ -223,10 +226,15 @@ function vGains(){const a=month,b=new Date(a.getFullYear(),a.getMonth()+1,0);con
   <p class="note" style="margin:8px 4px 2px">Barre claire : prévu · barre verte : encaissé</p></div>`;
   return h}
 
-function slotTxt(s){return DAYS[s.dow].slice(0,3)+'. '+s.start+' · '+dur(s.dur)+(s.to?' · jusqu\'au '+fD(pd(s.to),{day:'numeric',month:'short'}):'')+(s.hol?' · même en vacances':'')}
+function slotTxt(s){return DAYS[s.dow].slice(0,3)+'. '+s.start+' – '+endT(s.start,s.dur)+(s.to?' · jusqu\'au '+fD(pd(s.to),{day:'numeric',month:'short'}):'')+(s.hol?' · même en vacances':'')}
 function vEleves(){const l=students();const arch=Object.values(S.st).filter(s=>s.arch);
   let h=`<button class="btn" data-act="newst" style="margin-bottom:14px">Ajouter un élève</button>`;
   h+=l.length?l.map(s=>{const sl=Object.values(S.sl).filter(x=>x.st===s.id&&(!x.to||x.to>=TODAY()));return `<button class="row" style="width:100%;text-align:left;--c:${esc(s.color)}" data-st="${esc(s.id)}"><span class="nm"><i class="dot"></i>${esc(s.name)}</span><b>${eur(Number(s.rate)||0)}/h</b><span class="meta"><span>${esc(s.level||'')}</span>${s.ag?`<span class="tag ag">${esc(s.agName||'agence')}</span>`:''}${sl.length?sl.map(x=>`<span>${esc(slotTxt(x))}</span>`).join(''):'<span>Aucun créneau fixe</span>'}</span></button>`}).join(''):'<p class="note">Aucun élève pour l\'instant.</p>';
+  h+=`<div class="sec">Sauvegarde et transfert</div><div class="hero"><p class="note" style="margin-top:0">Pour passer tes données d'un appareil à l'autre, ou en garder une copie de secours : exporte sur le premier appareil, puis importe sur l'autre.</p>
+  <div class="acts"><button class="btn" data-act="exp">Copier mes données</button>${mode==='local'?'<button class="btn soft" data-act="expf">Télécharger un fichier de sauvegarde</button>':''}</div>
+  <textarea id="iojs" rows="4" placeholder="Colle ici des données exportées…" style="width:100%;margin-top:14px;border-radius:14px;border:1px solid var(--line);background:var(--bg);padding:10px;font:13px/1.4 ui-monospace,monospace;color:var(--ink)"></textarea>
+  <label class="f" style="margin-top:8px"><span>…ou choisis un fichier de sauvegarde</span><input type="file" id="iofile" accept=".json,application/json,text/plain"></label>
+  <button class="btn warn" data-act="imp">Importer (remplace les données de cet appareil)</button></div>`;
   if(arch.length)h+=`<details><summary>Élèves archivés (${arch.length})</summary>${arch.map(s=>`<button class="row" style="width:100%;text-align:left;--c:${esc(s.color)};opacity:.7" data-st="${esc(s.id)}"><span class="nm"><i class="dot"></i>${esc(s.name)}</span><span>archivé</span></button>`).join('')}</details>`;
   return h}
 
@@ -251,7 +259,7 @@ function close(){$('#sheet').hidden=true;$('#panel').innerHTML=''}
 $('#bd').onclick=close;document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
 
 function occSheet(o){const st=S.st[o.st];const d=pd(o.date);const can=o.status==='cancel';
-  open(`<h3>${esc(st.name)}</h3><p class="lead" style="text-transform:capitalize">${fD(d,{weekday:'long',day:'numeric',month:'long'})} · ${esc(o.start)} · ${dur(o.dur)} · ${eur(o.price)}${o.hol?' · '+esc(o.hol.name):''}</p>
+  open(`<h3>${esc(st.name)}</h3><p class="lead" style="text-transform:capitalize">${fD(d,{weekday:'long',day:'numeric',month:'long'})} · ${esc(o.start)} – ${endT(o.start,o.dur)} (${dur(o.dur)}) · ${eur(o.price)}${o.hol?' · '+esc(o.hol.name):''}</p>
   <div class="acts">
   ${o.ag?`<p class="note" style="margin-top:0">Cours via ${esc(st.agName||'agence')} : payé par l'agence le 12 du mois suivant.</p>`:`<button class="btn ${o.paid?'soft':'ok'}" id="a1">${o.paid?'Marquer comme non payé':'Marquer comme payé'}</button>`}
   <button class="btn ${can?'soft':'warn'}" id="a2">${can?'Rétablir le cours':'Annuler ce cours'}</button>
@@ -267,12 +275,14 @@ const durOpts=v=>[30,45,60,75,90,105,120,150,180].map(m=>`<option value="${m}" $
 function exSheet(pre={},lead){const l=students();if(!l.length){stSheet();return}
   open(`<h3>Cours ponctuel</h3><p class="lead">${esc(lead||'Un cours en plus, un rattrapage ou un stage.')}</p><form id="fx">
   <label class="f"><span>Élève</span><select name="st">${l.map(s=>`<option value="${esc(s.id)}" ${s.id===pre.st?'selected':''}>${esc(s.name)}</option>`).join('')}</select></label>
-  <div class="two"><label class="f"><span>Date</span><input type="date" name="date" required value="${esc(pre.date||'')}"></label><label class="f"><span>Heure</span><input type="time" name="start" required value="${esc(pre.start||'17:00')}"></label></div>
-  <div class="two"><label class="f"><span>Durée</span><select name="dur">${durOpts(pre.dur||60)}</select></label><label class="f"><span>Prix (€)</span><input type="number" step="0.5" min="0" name="price" inputmode="decimal" value="${esc(pre.price??'')}"></label></div>
+  <label class="f"><span>Date</span><input type="date" name="date" required value="${esc(pre.date||'')}"></label>
+  <div class="two"><label class="f"><span>Début</span><input type="time" name="start" required value="${esc(pre.start||'17:00')}"></label><label class="f"><span>Fin</span><input type="time" name="end" required value="${endT(pre.start||'17:00',pre.dur||60)}"></label></div>
+  <div class="two"><label class="f"><span>Durée</span><input name="dur" readonly tabindex="-1" style="color:var(--mute)" value="${dur(pre.dur||60)}"></label><label class="f"><span>Prix (€)</span><input type="number" step="0.5" min="0" name="price" inputmode="decimal" value="${esc(pre.price??'')}"></label></div>
   <button class="btn">Ajouter le cours</button></form>`,p=>{const f=p.querySelector('#fx');
-    const fill=()=>{const st=S.st[f.st.value];if(pre.price==null||f.price.dataset.auto)f.price.value=priceOf(st,Number(f.dur.value)),f.price.dataset.auto=1};
-    if(pre.price==null)fill();f.st.onchange=fill;f.dur.onchange=fill;f.price.oninput=()=>delete f.price.dataset.auto;
-    f.onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(f));save({t:'ex',id:uid('ex'),st:d.st,date:d.date,start:d.start,dur:Number(d.dur),price:Number(d.price)||0,status:'',paid:false});close();toast('Cours ajouté');week=monday(pd(d.date));if(tab!=='agenda'){tab='agenda'};render()}})}
+    const m=()=>mins(f.start.value||'00:00',f.end.value||'00:00');let last=m();
+    const fill=()=>{const st=S.st[f.st.value];f.dur.value=m()>0?dur(m()):'fin avant début';if(pre.price==null||f.price.dataset.auto)f.price.value=priceOf(st,Math.max(m(),0)),f.price.dataset.auto=1};
+    if(pre.price==null)fill();f.st.onchange=fill;f.end.onchange=fill;f.start.onchange=()=>{f.end.value=endT(f.start.value,last>0?last:60);fill()};f.end.oninput=()=>{last=m()};f.price.oninput=()=>delete f.price.dataset.auto;
+    f.onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(f));const dm=mins(d.start,d.end);if(dm<=0)return toast('L\'heure de fin doit être après le début');save({t:'ex',id:uid('ex'),st:d.st,date:d.date,start:d.start,dur:dm,price:Number(d.price)||0,status:'',paid:false});close();toast('Cours ajouté');week=monday(pd(d.date));if(tab!=='agenda'){tab='agenda'};render()}})}
 
 function stSheet(id){const s=S.st[id]||{color:COLORS[Object.keys(S.st).length%COLORS.length]};const sl=id?Object.values(S.sl).filter(x=>x.st===id).sort((a,b)=>((a.dow+6)%7)-((b.dow+6)%7)||a.start.localeCompare(b.start)):[];
   open(`<h3>${id?esc(s.name):'Nouvel élève'}</h3><p class="lead">${id?'Infos, tarif et créneaux fixes':'Son tarif sert à calculer le prix de chaque cours'}</p><form id="fs">
@@ -296,14 +306,15 @@ function stSheet(id){const s=S.st[id]||{color:COLORS[Object.keys(S.st).length%CO
 
 function slSheet(stId,slId){const st=S.st[stId];const x=S.sl[slId]||{dow:3,start:'17:00',dur:60,from:TODAY(),hol:false,price:''};
   open(`<h3>${slId?'Modifier le créneau':'Nouveau créneau'}</h3><p class="lead">${esc(st.name)} · revient chaque semaine</p><form id="fl">
-  <div class="two"><label class="f"><span>Jour</span><select name="dow">${[1,2,3,4,5,6,0].map(i=>`<option value="${i}" ${i==x.dow?'selected':''}>${DAYS[i]}</option>`).join('')}</select></label><label class="f"><span>Heure</span><input type="time" name="start" required value="${esc(x.start)}"></label></div>
-  <div class="two"><label class="f"><span>Durée</span><select name="dur">${durOpts(x.dur)}</select></label><label class="f"><span>Prix fixe / séance</span><input type="number" name="price" min="0" step="0.5" inputmode="decimal" placeholder="${eur(priceOf(st,x.dur))}" value="${esc(x.price)}"></label></div>
+  <label class="f"><span>Jour</span><select name="dow">${[1,2,3,4,5,6,0].map(i=>`<option value="${i}" ${i==x.dow?'selected':''}>${DAYS[i]}</option>`).join('')}</select></label>
+  <div class="two"><label class="f"><span>Début</span><input type="time" name="start" required value="${esc(x.start)}"></label><label class="f"><span>Fin</span><input type="time" name="end" required value="${endT(x.start,x.dur)}"></label></div>
+  <div class="two"><label class="f"><span>Durée</span><input name="dur" readonly tabindex="-1" style="color:var(--mute)" value="${dur(x.dur)}"></label><label class="f"><span>Prix fixe / séance</span><input type="number" name="price" min="0" step="0.5" inputmode="decimal" placeholder="${eur(priceOf(st,x.dur))}" value="${esc(x.price)}"></label></div>
   <div class="two"><label class="f"><span>À partir du</span><input type="date" name="from" required value="${esc(x.from)}"></label><label class="f"><span>Jusqu'au (optionnel)</span><input type="date" name="to" value="${esc(x.to||'')}"></label></div>
   <label class="chk"><input type="checkbox" name="hol" ${x.hol?'checked':''}>Maintenir pendant les vacances</label>
   <p class="note" style="margin-top:-6px">Prix vide = tarif horaire × durée.</p>
   <button class="btn">Enregistrer</button></form>${slId?'<div class="acts" style="margin-top:8px"><button class="btn warn" id="dsl">Supprimer ce créneau</button></div><p class="note">Pour arrêter un créneau sans perdre l\'historique, mets plutôt une date dans « Jusqu\'au ».</p>':''}`,p=>{
-    const f=p.querySelector('#fl');f.dur.onchange=()=>f.price.placeholder=eur(priceOf(st,Number(f.dur.value)));
-    f.onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(f));if(d.to&&d.to<d.from)return toast('La date de fin est avant le début');save({t:'sl',id:slId||uid('sl'),st:stId,dow:Number(d.dow),start:d.start,dur:Number(d.dur),price:d.price===''?'':Number(d.price),from:d.from,to:d.to||'',hol:!!d.hol});stSheet(stId);toast('Créneau enregistré')};
+    const f=p.querySelector('#fl');const m=()=>mins(f.start.value||'00:00',f.end.value||'00:00');let last=x.dur;const upd=()=>{f.dur.value=m()>0?dur(m()):'fin avant début';f.price.placeholder=eur(priceOf(st,Math.max(m(),0)))};f.end.oninput=()=>{last=m();upd()};f.start.onchange=()=>{f.end.value=endT(f.start.value,last>0?last:60);upd()};
+    f.onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(f));if(d.to&&d.to<d.from)return toast('La date de fin est avant le début');const dm=mins(d.start,d.end);if(dm<=0)return toast('L\'heure de fin doit être après le début');save({t:'sl',id:slId||uid('sl'),st:stId,dow:Number(d.dow),start:d.start,dur:dm,price:d.price===''?'':Number(d.price),from:d.from,to:d.to||'',hol:!!d.hol});stSheet(stId);toast('Créneau enregistré')};
     const b=p.querySelector('#dsl');if(b)b.onclick=()=>{if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Confirmer : efface ses cours passés aussi';return}for(const o of Object.values(S.ov))if(o.slot===slId)del(o);del(S.sl[slId]);stSheet(stId)}})}
 
 /* events */
@@ -317,6 +328,14 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t||
   else if(d.act==='newst')stSheet();
   else if(d.act==='zonec'){for(const z of ZONE_C)if(!S.ho[z[0]])save({t:'ho',id:z[0],name:z[1],start:z[2],end:z[3]});toast('Vacances zone C ajoutées')}
   else if(d.delho)del(S.ho[d.delho]);
+  else if(d.act==='exp'){const txt=dump();const ta=$('#iojs');navigator.clipboard.writeText(txt).then(()=>toast('Données copiées : colle-les sur l\'autre appareil'),()=>{ta.value=txt;ta.select();toast('Copie le texte affiché (Cmd/appui long → Copier)')})}
+  else if(d.act==='expf'){try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([dump()],{type:'application/json'}));a.download='mes-cours-'+TODAY()+'.json';document.body.appendChild(a);a.click();a.remove()}catch(e){toast('Téléchargement impossible ici, utilise « Copier »')}}
+  else if(d.act==='imp'){const run=txt=>{let arr;try{arr=JSON.parse(txt)}catch(e){return toast('Données illisibles : recopie tout le texte')}
+      if(!Array.isArray(arr)||!arr.every(x=>x&&S[x.t]&&typeof x.id==='string'))return toast('Ce ne sont pas des données de l\'app');
+      if(!t.dataset.ok){t.dataset.ok=1;t.textContent='Confirmer : remplacer par '+arr.filter(x=>x.t==='st').length+' élève(s)';t._txt=txt;return}
+      for(const k in S)for(const x of Object.values(S[k]))del(x);for(const x of arr)save(x);toast('Import terminé')};
+    if(t.dataset.ok&&t._txt)return run(t._txt);
+    const f=$('#iofile').files[0];if(f)f.text().then(run);else if($('#iojs').value.trim())run($('#iojs').value.trim());else toast('Colle des données ou choisis un fichier')}
   else if(d.agpay){const c=S.ag[d.agpay];save({t:'ag',id:d.agpay,ok:!(c&&c.ok)})}
   else if(d.act==='copywk'){const prev=occs(addD(week,-7),addD(week,-1)).filter(o=>o.status!=='cancel'),cur=occs(week,addD(week,6));let n=0;
     for(const o of prev){const nd=ymd(addD(pd(o.date),7));if(cur.some(c=>c.st===o.st&&c.date===nd&&c.start===o.start))continue;save({t:'ex',id:uid('ex'),st:o.st,date:nd,start:o.start,dur:o.dur,price:o.price,status:'',paid:false});n++}
