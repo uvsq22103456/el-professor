@@ -94,7 +94,7 @@ details summary{cursor:pointer;color:var(--mute);font-size:14px;padding:8px 2px}
 <style>
 .fab{position:fixed;right:max(16px,calc(50% - 364px));bottom:88px;width:58px;height:58px;border-radius:20px;background:var(--plum);color:light-dark(#fff,#1a1018);font-size:30px;font-weight:300;box-shadow:0 8px 24px light-dark(#4a1d3f44,#0008)}
 .tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom)}
-.tabs div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:100%;max-width:760px}
+.tabs div{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));width:100%;max-width:760px}
 .tabs button{min-height:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;color:var(--mute)}
 .tabs svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .tabs button[aria-current=page]{color:var(--plum);font-weight:600}
@@ -104,6 +104,7 @@ details summary{cursor:pointer;color:var(--mute);font-size:14px;padding:8px 2px}
 <button data-tab="agenda"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Agenda</button>
 <button data-tab="gains"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Gains</button>
 <button data-tab="eleves"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.8c1.6.8 2.6 2.6 3 5.2"/></svg>Élèves</button>
+<button data-tab="epargne"><svg viewBox="0 0 24 24"><path d="M5 11a7 6 0 0 1 13.5-2H20v4l-2 1v3h-3v-2h-5v2H7v-3.5A6 6 0 0 1 5 11z"/><path d="M10 7.5h4M2.5 10c0 1.5 1 2 2.5 2"/></svg>Épargne</button>
 <button data-tab="vacances"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>Vacances</button>
 </div></nav>
 
@@ -155,7 +156,7 @@ const COLORS=['#c2185b','#7b5ea7','#2e7d6f','#d9822b','#3b6fb6','#b5485d','#5f8a
 const DAYS=['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'];
 const ZONE_C=[['zc_tous26','Toussaint','2026-10-17','2026-11-01'],['zc_noel26','Noël','2026-12-19','2027-01-03'],['zc_hiv27','Hiver','2027-02-06','2027-02-21'],['zc_print27','Printemps','2027-04-03','2027-04-18'],['zc_asc27',"Pont de l'Ascension",'2027-05-06','2027-05-09'],['zc_ete27','Été','2027-07-03','2027-08-31']];
 
-const S={st:{},sl:{},ho:{},ov:{},ex:{},ag:{}};
+const S={st:{},sl:{},ho:{},ov:{},ex:{},ag:{},sv:{},mv:{}};
 let mode='wait',db=null,base='',loaded=false,tab='agenda',week=monday(new Date()),month=new Date(new Date().getFullYear(),new Date().getMonth(),1),OCC={};
 const queue={};
 
@@ -180,7 +181,7 @@ function occs(a,b){const out=[];const from=ymd(a),to=ymd(b);
   for(const e of Object.values(S.ex))if(e.date>=from&&e.date<=to&&S.st[e.st])out.push({key:e.id,extra:e.id,st:e.st,date:e.date,start:e.start,dur:e.dur,price:Number(e.price)||0,status:e.status||'',paid:!!e.paid,hol:holOf(e.date),ag:!!S.st[e.st].ag});
   out.sort((x,y)=>(x.date+x.start).localeCompare(y.date+y.start));return out}
 
-function setOcc(o,patch){if(o.extra)save({...S.ex[o.extra],...patch});else{const id='ov_'+o.slot+'_'+o.date;save({...(S.ov[id]||{t:'ov',id,slot:o.slot,date:o.date}),...patch})}}
+function setOcc(o,patch){if('paid' in patch){patch.paidAt=patch.paid?Date.now():null;patch.paidAmt=patch.paid?o.price:null}if(o.extra)save({...S.ex[o.extra],...patch});else{const id='ov_'+o.slot+'_'+o.date;save({...(S.ov[id]||{t:'ov',id,slot:o.slot,date:o.date}),...patch})}}
 
 function agS(list){let n=0,sum=0;for(const o of list)if(o.ag&&o.status!=='cancel'){n++;sum+=o.price}return{n,sum}}
 function stats(list){const t=TODAY();let prev=0,annul=0,enc=0,aEnc=0,ven=0,n=0,nc=0;
@@ -246,9 +247,36 @@ function vVac(){const t=TODAY();const l=Object.values(S.ho).sort((a,b)=>a.start.
   <p class="note">Dates zone C (Paris, Créteil, Versailles) d'après le calendrier officiel 2026–2027.</p>`;
   return h}
 
+function svMoves(){const c=S.sv.sv_cfg;if(!c)return[];const L=[];
+  for(const x of Object.values(S.ov))if(x.paid&&x.paidAt>=c.since&&x.paidAmt){const sl=S.sl[x.slot],st=sl&&S.st[sl.st];L.push({at:x.paidAt,amt:x.paidAmt,label:'Cours · '+(st?st.name:'élève'),sub:fD(pd(x.date),{day:'numeric',month:'short'})})}
+  for(const x of Object.values(S.ex))if(x.paid&&x.paidAt>=c.since){const st=S.st[x.st];L.push({at:x.paidAt,amt:x.paidAmt??x.price,label:'Cours · '+(st?st.name:'élève'),sub:fD(pd(x.date),{day:'numeric',month:'short'})})}
+  for(const x of Object.values(S.ag))if(x.ok&&x.at>=c.since&&x.amt)L.push({at:x.at,amt:x.amt,label:'Versement agence',sub:fD(pd(x.id.slice(3)+'-01'),{month:'long'})});
+  for(const x of Object.values(S.mv))L.push({at:x.at,amt:x.amt,label:x.label||(x.amt<0?'Retrait':'Ajout'),sub:'',mv:x.id});
+  return L.sort((a,b)=>b.at-a.at)}
+function vEp(){const c=S.sv.sv_cfg;
+  if(!c)return `<div class="hero"><b style="font-size:22px">Tes économies</b><p class="note" style="margin:6px 0 14px">Indique combien tu as déjà de côté aujourd'hui. Ensuite, chaque cours que tu marques comme payé s'ajoute tout seul.</p>
+  <form id="fsv0"><label class="f"><span>J'ai déjà (€)</span><input type="number" name="start" min="0" step="1" inputmode="decimal" required placeholder="Ex. 1200"></label><label class="f"><span>Objectif (optionnel, €)</span><input type="number" name="goal" min="0" step="1" inputmode="decimal" placeholder="Ex. 5000 pour l'appart"></label><button class="btn">C'est parti</button></form></div>`;
+  const L=svMoves(),tot=c.start+L.reduce((s,x)=>s+x.amt,0);const m0=new Date();m0.setDate(1);m0.setHours(0,0,0,0);const mois=L.filter(x=>x.at>=m0.getTime()).reduce((s,x)=>s+x.amt,0);
+  const pct=c.goal?Math.min(100,tot/c.goal*100):0;
+  let h=`<div class="hero" style="background:var(--sageb);border-color:transparent"><small>Mes économies</small><div class="big">${eur(tot)}</div><div class="of">${mois>=0?'+':''}${eur(mois)} ce mois-ci · départ ${eur(c.start)} le ${fD(new Date(c.since),{day:'numeric',month:'short'})}</div>
+  ${c.goal?`<div class="stack" style="background:light-dark(#fff,#1a2616)"><i style="width:${pct}%;background:var(--sage)"></i></div><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:14px"><span><b>${Math.round(pct)} %</b> de ${eur(c.goal)}</span><span>encore <b>${eur(Math.max(0,c.goal-tot))}</b></span></div>`:''}</div>`;
+  const ms=[];for(let i=5;i>=0;i--){const a=new Date(m0.getFullYear(),m0.getMonth()-i,1),b=new Date(m0.getFullYear(),m0.getMonth()-i+1,1);ms.push([a,L.filter(x=>x.at>=a.getTime()&&x.at<b.getTime()&&!x.mv).reduce((s,x)=>s+x.amt,0)])}
+  const mx=Math.max(1,...ms.map(x=>x[1]));
+  h+=`<div class="sec">Mis de côté grâce aux cours</div><div class="hero" style="padding:10px">${ms.map(([a,v])=>`<div class="yr"><span>${fD(a,{month:'short'})}</span><span class="tr"><i style="width:${v/mx*100}%;background:var(--sage)"></i></span><b>${eur(v)}</b></div>`).join('')}</div>
+  <div class="two"><button class="btn soft" data-act="svmv" data-sign="1">Ajouter de l'argent</button><button class="btn warn" data-act="svmv" data-sign="-1">Retirer</button></div>
+  <div class="sec">Derniers mouvements</div>${L.length?L.slice(0,40).map(x=>`<div class="row"><span class="nm">${esc(x.label)}</span><b style="color:${x.amt<0?'var(--red)':'var(--sage)'}">${x.amt>0?'+':''}${eur(x.amt)}</b><div class="meta"><span>${fD(new Date(x.at),{day:'numeric',month:'short'})}${x.sub?' · cours du '+esc(x.sub):''}</span>${x.mv?`<button class="pill" data-delmv="${esc(x.mv)}" style="min-height:28px">Supprimer</button>`:''}</div></div>`).join(''):'<p class="note">Marque un cours comme payé : il apparaîtra ici.</p>'}
+  <button class="btn soft" data-act="svcfg" style="margin-top:14px">Modifier le montant de départ ou l'objectif</button>`;
+  return h}
+function mvSheet(sign){open(`<h3>${sign>0?'Ajouter de l\'argent':'Retirer de l\'argent'}</h3><p class="lead">${sign>0?'Un cadeau, un autre revenu mis de côté…':'Une caution, des frais d\'agence, un achat pour l\'appart…'}</p><form id="fmv">
+  <label class="f"><span>Montant (€)</span><input type="number" name="amt" min="0" step="0.01" inputmode="decimal" required></label><label class="f"><span>Pour quoi (optionnel)</span><input name="label" placeholder="${sign>0?'Ex. Cadeau Noël':'Ex. Caution appart'}"></label><button class="btn">${sign>0?'Ajouter':'Retirer'}</button></form>`,p=>{const f=p.querySelector('#fmv');
+  f.onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(f));save({t:'mv',id:uid('mv'),amt:sign*Math.abs(Number(d.amt)||0),label:d.label.trim(),at:Date.now()});close()}})}
+function svSheet(){const c=S.sv.sv_cfg;open(`<h3>Réglages épargne</h3><p class="lead">Les cours payés avant le ${fD(new Date(c.since),{day:'numeric',month:'long'})} sont comptés dans le montant de départ.</p><form id="fsv">
+  <label class="f"><span>Montant de départ (€)</span><input type="number" name="start" min="0" step="1" inputmode="decimal" required value="${c.start}"></label><label class="f"><span>Objectif (€, 0 = aucun)</span><input type="number" name="goal" min="0" step="1" inputmode="decimal" value="${c.goal||''}"></label><button class="btn">Enregistrer</button></form>`,p=>{const f=p.querySelector('#fsv');
+  f.onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(f));save({...c,start:Number(d.start)||0,goal:Number(d.goal)||0});close()}})}
 function render(){OCC={};header();const v=$('#view');
   if(!loaded){v.innerHTML='<p class="note" id="ld">Chargement de tes cours…</p>';return}
-  v.innerHTML=tab==='agenda'?vAgenda():tab==='gains'?vGains():tab==='eleves'?vEleves():vVac();
+  v.innerHTML=tab==='agenda'?vAgenda():tab==='gains'?vGains():tab==='eleves'?vEleves():tab==='epargne'?vEp():vVac();
+  const fsv=$('#fsv0');if(fsv)fsv.onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(fsv));save({t:'sv',id:'sv_cfg',start:Number(d.start)||0,goal:Number(d.goal)||0,since:Date.now()})};
   document.querySelectorAll('.tabs button').forEach(b=>b.dataset.tab===tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
   $('#fab').hidden=tab!=='agenda';
   const f=$('#fho');if(f)f.onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(f));if(d.end<d.start)return toast('La fin doit être après le début');save({t:'ho',id:uid('ho'),name:d.name.trim(),start:d.start,end:d.end})}}
@@ -266,7 +294,7 @@ function occSheet(o){const st=S.st[o.st];const d=pd(o.date);const can=o.status==
   ${can?'':'<button class="btn soft" id="a3">Déplacer à une autre date</button>'}
   ${o.extra?'<button class="btn warn" id="a4">Supprimer ce cours ponctuel</button>':''}
   </div>${can&&!o.ag?'<p class="note">Si l\'annulation est facturée quand même, marque-le comme payé : il comptera dans l\'encaissé.</p>':''}`,p=>{
-    const a1=p.querySelector('#a1');if(a1)a1.onclick=()=>{setOcc(o,{paid:!o.paid});close()};
+    const a1=p.querySelector('#a1');if(a1)a1.onclick=()=>{setOcc(o,{paid:!o.paid});close();if(S.sv.sv_cfg)toast(o.paid?'Retiré des économies':'+'+eur(o.price)+' dans tes économies')};
     p.querySelector('#a2').onclick=()=>{setOcc(o,{status:can?'':'cancel'});close();toast(can?'Cours rétabli':'Cours annulé')};
     const a3=p.querySelector('#a3');if(a3)a3.onclick=()=>{setOcc(o,{status:'cancel'});exSheet({st:o.st,start:o.start,dur:o.dur,price:o.price},'Cours déplacé — choisis la nouvelle date')};
     const a4=p.querySelector('#a4');if(a4)a4.onclick=()=>{del(S.ex[o.extra]);close()}})}
@@ -336,7 +364,10 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t||
       for(const k in S)for(const x of Object.values(S[k]))del(x);for(const x of arr)save(x);toast('Import terminé')};
     if(t.dataset.ok&&t._txt)return run(t._txt);
     const f=$('#iofile').files[0];if(f)f.text().then(run);else if($('#iojs').value.trim())run($('#iojs').value.trim());else toast('Colle des données ou choisis un fichier')}
-  else if(d.agpay){const c=S.ag[d.agpay];save({t:'ag',id:d.agpay,ok:!(c&&c.ok)})}
+  else if(d.agpay){const c=S.ag[d.agpay],ok=!(c&&c.ok),m=pd(d.agpay.slice(3)+'-01'),s=agS(occs(m,new Date(m.getFullYear(),m.getMonth()+1,0)));save({t:'ag',id:d.agpay,ok,at:ok?Date.now():null,amt:ok?s.sum:null})}
+  else if(d.act==='svmv'){const k=d.sign;mvSheet(Number(k))}
+  else if(d.act==='svcfg')svSheet()
+  else if(d.delmv)del(S.mv[d.delmv]);
   else if(d.act==='copywk'){const prev=occs(addD(week,-7),addD(week,-1)).filter(o=>o.status!=='cancel'),cur=occs(week,addD(week,6));let n=0;
     for(const o of prev){const nd=ymd(addD(pd(o.date),7));if(cur.some(c=>c.st===o.st&&c.date===nd&&c.start===o.start))continue;save({t:'ex',id:uid('ex'),st:o.st,date:nd,start:o.start,dur:o.dur,price:o.price,status:'',paid:false});n++}
     toast(n?n+' cours copié'+(n>1?'s':''):'Rien à copier : ta semaine est déjà identique')}
