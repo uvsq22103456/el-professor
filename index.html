@@ -177,7 +177,8 @@ function occs(a,b){const out=[];const from=ymd(a),to=ymd(b);
   for(let d=new Date(a);d<=b;d=addD(d,1)){const ds=ymd(d),dw=d.getDay(),h=holOf(ds);
     for(const s of Object.values(S.sl)){if(s.dow!==dw||ds<s.from||(s.to&&ds>s.to))continue;if(h&&!s.hol)continue;
       const st=S.st[s.st];if(!st)continue;const ov=S.ov['ov_'+s.id+'_'+ds]||{};
-      out.push({key:s.id+'_'+ds,slot:s.id,st:s.st,date:ds,start:s.start,dur:s.dur,price:s.price!==''&&s.price!=null?Number(s.price):priceOf(st,s.dur),status:ov.status||'',paid:!!ov.paid,hol:h,ag:!!st.ag})}}
+      const oD=ov.dur||s.dur,oS=ov.start||s.start,oP=ov.price!=null&&ov.price!==''?Number(ov.price):ov.dur&&ov.dur!==s.dur?priceOf(st,oD):s.price!==''&&s.price!=null?Number(s.price):priceOf(st,s.dur);
+      out.push({key:s.id+'_'+ds,slot:s.id,st:s.st,date:ds,start:oS,dur:oD,price:oP,mod:!!(ov.dur||ov.start||(ov.price!=null&&ov.price!=='')),status:ov.status||'',paid:!!ov.paid,hol:h,ag:!!st.ag})}}
   for(const e of Object.values(S.ex))if(e.date>=from&&e.date<=to&&S.st[e.st])out.push({key:e.id,extra:e.id,st:e.st,date:e.date,start:e.start,dur:e.dur,price:Number(e.price)||0,status:e.status||'',paid:!!e.paid,hol:holOf(e.date),ag:!!S.st[e.st].ag});
   out.sort((x,y)=>(x.date+x.start).localeCompare(y.date+y.start));return out}
 
@@ -194,7 +195,7 @@ function header(){const a=month,b=new Date(a.getFullYear(),a.getMonth()+1,0);con
 
 function card(o){const st=S.st[o.st]||{};OCC[o.key]=o;const past=o.date<=TODAY();
   const tag=o.status==='cancel'?(o.paid?'<span class="tag ok">annulé · payé</span>':'<span class="tag ko">annulé</span>'):o.ag?'<span class="tag ag">agence</span>':o.paid?'<span class="tag ok">payé</span>':past?'<span class="tag wait">à encaisser</span>':'';
-  return `<button class="c ${o.status} ${o.hol?'inhol':''}" data-occ="${esc(o.key)}" style="--c:${esc(st.color||COLORS[0])}"><span class="t">${esc(o.start)}<small>→ ${endT(o.start,o.dur)}</small></span><span class="n">${esc(st.name)}<small>${[st.level,dur(o.dur),o.extra?'ponctuel':''].filter(Boolean).map(esc).join(' · ')}</small></span><span class="p"><span>${eur(o.price)}</span><br>${tag}</span></button>`}
+  return `<button class="c ${o.status} ${o.hol?'inhol':''}" data-occ="${esc(o.key)}" style="--c:${esc(st.color||COLORS[0])}"><span class="t">${esc(o.start)}<small>→ ${endT(o.start,o.dur)}</small></span><span class="n">${esc(st.name)}<small>${[st.level,dur(o.dur),o.extra?'ponctuel':'',o.mod?'modifié':''].filter(Boolean).map(esc).join(' · ')}</small></span><span class="p"><span>${eur(o.price)}</span><br>${tag}</span></button>`}
 
 function vAgenda(){const end=addD(week,6);const list=occs(week,end);const s=stats(list),ag=agS(list);s.n+=ag.n;const t=TODAY();
   let h=`<div class="bar"><button class="nav" data-wk="-1" aria-label="Semaine précédente">‹</button><h2>${fD(week,{day:'numeric',month:'short'})} – ${fD(end,{day:'numeric',month:'short'})}</h2><button class="nav" data-wk="1" aria-label="Semaine suivante">›</button></div>
@@ -291,13 +292,25 @@ function occSheet(o){const st=S.st[o.st];const d=pd(o.date);const can=o.status==
   <div class="acts">
   ${o.ag?`<p class="note" style="margin-top:0">Cours via ${esc(st.agName||'agence')} : payé par l'agence le 12 du mois suivant.</p>`:`<button class="btn ${o.paid?'soft':'ok'}" id="a1">${o.paid?'Marquer comme non payé':'Marquer comme payé'}</button>`}
   <button class="btn ${can?'soft':'warn'}" id="a2">${can?'Rétablir le cours':'Annuler ce cours'}</button>
+  <button class="btn soft" id="a5">Modifier l'horaire, la durée ou le prix</button>
   ${can?'':'<button class="btn soft" id="a3">Déplacer à une autre date</button>'}
   ${o.extra?'<button class="btn warn" id="a4">Supprimer ce cours ponctuel</button>':''}
   </div>${can&&!o.ag?'<p class="note">Si l\'annulation est facturée quand même, marque-le comme payé : il comptera dans l\'encaissé.</p>':''}`,p=>{
     const a1=p.querySelector('#a1');if(a1)a1.onclick=()=>{setOcc(o,{paid:!o.paid});close();if(S.sv.sv_cfg)toast(o.paid?'Retiré des économies':'+'+eur(o.price)+' dans tes économies')};
     p.querySelector('#a2').onclick=()=>{setOcc(o,{status:can?'':'cancel'});close();toast(can?'Cours rétabli':'Cours annulé')};
     const a3=p.querySelector('#a3');if(a3)a3.onclick=()=>{setOcc(o,{status:'cancel'});exSheet({st:o.st,start:o.start,dur:o.dur,price:o.price},'Cours déplacé — choisis la nouvelle date')};
-    const a4=p.querySelector('#a4');if(a4)a4.onclick=()=>{del(S.ex[o.extra]);close()}})}
+    const a4=p.querySelector('#a4');if(a4)a4.onclick=()=>{del(S.ex[o.extra]);close()};p.querySelector('#a5').onclick=()=>editOcc(o)})}
+function editOcc(o){const st=S.st[o.st];
+  open(`<h3>Modifier ce cours</h3><p class="lead" style="text-transform:capitalize">${esc(st.name)} · ${fD(pd(o.date),{weekday:'long',day:'numeric',month:'long'})}</p><p class="note" style="margin-top:-8px">Seulement ce jour-là : les autres semaines ne changent pas.</p><form id="feo">
+  <div class="two"><label class="f"><span>Début</span><input type="time" name="start" required value="${esc(o.start)}"></label><label class="f"><span>Fin</span><input type="time" name="end" required value="${endT(o.start,o.dur)}"></label></div>
+  <div class="two"><label class="f"><span>Durée</span><input name="dur" readonly tabindex="-1" style="color:var(--mute)" value="${dur(o.dur)}"></label><label class="f"><span>Prix (€)</span><input type="number" name="price" min="0" step="0.5" inputmode="decimal" value="${o.price}"></label></div>
+  <button class="btn">Enregistrer</button></form>${o.mod?'<div class="acts" style="margin-top:8px"><button class="btn soft" id="rst">Revenir à l\'horaire habituel</button></div>':''}`,p=>{const f=p.querySelector('#feo');
+    const m=()=>mins(f.start.value||'00:00',f.end.value||'00:00');let last=o.dur,auto=true;
+    const upd=()=>{f.dur.value=m()>0?dur(m()):'fin avant début';if(auto)f.price.value=priceOf(st,Math.max(m(),0))};
+    f.price.oninput=()=>auto=false;f.end.oninput=()=>{last=m();upd()};f.end.onchange=upd;f.start.onchange=()=>{f.end.value=endT(f.start.value,last>0?last:60);upd()};
+    f.onsubmit=e=>{e.preventDefault();const dm=m();if(dm<=0)return toast('L\'heure de fin doit être après le début');const pr=Number(f.price.value)||0;
+      const patch={start:f.start.value,dur:dm,price:pr};if(o.paid)patch.paidAmt=pr;setOcc(o,patch);close();toast('Cours modifié')};
+    const rs=p.querySelector('#rst');if(rs)rs.onclick=()=>{const c={...S.ov['ov_'+o.slot+'_'+o.date]};delete c.start;delete c.dur;delete c.price;if(c.paid){const s=S.sl[o.slot];c.paidAmt=s.price!==''&&s.price!=null?Number(s.price):priceOf(st,s.dur)}save(c);close()}})}
 
 const durOpts=v=>[30,45,60,75,90,105,120,150,180].map(m=>`<option value="${m}" ${m==v?'selected':''}>${dur(m)}</option>`).join('');
 function exSheet(pre={},lead){const l=students();if(!l.length){stSheet();return}
