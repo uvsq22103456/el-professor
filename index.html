@@ -14,6 +14,7 @@
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fcf9f7,#151116);--card:light-dark(#ffffff,#211a22);--ink:light-dark(#2a1826,#f4ecf1);--mute:light-dark(#8a7484,#a8949f);--line:light-dark(#efe4e9,#33283a);--plum:light-dark(#4a1d3f,#e7b9d3);--blush:light-dark(#f6e3ea,#3a2434);--sage:light-dark(#5f8a5a,#9cc58f);--sageb:light-dark(#e4efdf,#24331f);--red:light-dark(#b23a48,#f08a96);--holi:light-dark(#efe9fb,#2a2440);--holt:light-dark(#5b4a8f,#c4b6f3)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root[data-mode=light]{color-scheme:light}:root[data-mode=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Outfit,system-ui,sans-serif;overflow-x:clip;padding-bottom:96px}
 button,input,select{font:inherit;color:inherit}
@@ -30,8 +31,10 @@ button{cursor:pointer;border:0;background:none}
 .top h1{margin:0;font-size:32px;line-height:1.05;font-weight:600;letter-spacing:-.5px}
 .top p{margin:6px 0 0;opacity:.85;font-size:15px}
 .sync{font-size:12px;opacity:.75;white-space:nowrap}
+.top .wrap{position:relative}.top h1{padding-right:110px}.mode{position:absolute;top:-6px;right:16px;display:flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border-radius:99px;background:#ffffff22;color:inherit;font-size:14px;font-weight:500}
+.mode svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
 </style>
-<header class="top"><div class="wrap"><div><h1 id="title">Mes cours</h1><p id="sub">Chargement…</p></div><span class="sync" id="sync"></span></div></header>
+<header class="top"><div class="wrap"><div><h1 id="title">Mes cours</h1><p id="sub">Chargement…</p></div><span class="sync" id="sync"></span><button class="mode" id="mode" aria-label="Changer le thème"></button></div></header>
 
 <style>
 main{padding-top:18px}
@@ -231,7 +234,7 @@ function vGains(){const a=month,b=new Date(a.getFullYear(),a.getMonth()+1,0);con
 function slotTxt(s){return DAYS[s.dow].slice(0,3)+'. '+s.start+' – '+endT(s.start,s.dur)+(s.to?' · jusqu\'au '+fD(pd(s.to),{day:'numeric',month:'short'}):'')+(s.hol?' · même en vacances':'')}
 function vEleves(){const l=students();const arch=Object.values(S.st).filter(s=>s.arch);
   let h=`<button class="btn" data-act="newst" style="margin-bottom:14px">Ajouter un élève</button>`;
-  h+=l.length?l.map(s=>{const sl=Object.values(S.sl).filter(x=>x.st===s.id&&(!x.to||x.to>=TODAY()));return `<button class="row" style="width:100%;text-align:left;--c:${esc(s.color)}" data-st="${esc(s.id)}"><span class="nm"><i class="dot"></i>${esc(s.name)}</span><b>${eur(Number(s.rate)||0)}/h</b><span class="meta"><span>${esc(s.level||'')}</span>${s.ag?`<span class="tag ag">${esc(s.agName||'agence')}</span>`:''}${sl.length?sl.map(x=>`<span>${esc(slotTxt(x))}</span>`).join(''):'<span>Aucun créneau fixe</span>'}</span></button>`}).join(''):'<p class="note">Aucun élève pour l\'instant.</p>';
+  h+=l.length?l.map(s=>{const sl=Object.values(S.sl).filter(x=>x.st===s.id&&(!x.to||x.to>=TODAY()));return `<button class="row" style="width:100%;text-align:left;--c:${esc(s.color)}" data-st="${esc(s.id)}"><span class="nm"><i class="dot"></i>${esc(s.name)}</span><b>${eur(Number(s.rate)||0)}/h</b><span class="meta"><span>${esc(s.level||'')}</span>${s.ag?`<span class="tag ag">${esc(s.agName||'agence')}</span>`:''}${sl.length?sl.map(x=>`<span>${esc(slotTxt(x))}</span>`).join(''):'<span>Cours au fur et à mesure</span>'}</span></button>`}).join(''):'<p class="note">Aucun élève pour l\'instant.</p>';
   h+=`<div class="sec">Sauvegarde et transfert</div><div class="hero"><p class="note" style="margin-top:0">Pour passer tes données d'un appareil à l'autre, ou en garder une copie de secours : exporte sur le premier appareil, puis importe sur l'autre.</p>
   <div class="acts"><button class="btn" data-act="exp">Copier mes données</button>${mode==='local'?'<button class="btn soft" data-act="expf">Télécharger un fichier de sauvegarde</button>':''}</div>
   <textarea id="iojs" rows="4" placeholder="Colle ici des données exportées…" style="width:100%;margin-top:14px;border-radius:14px;border:1px solid var(--line);background:var(--bg);padding:10px;font:13px/1.4 ui-monospace,monospace;color:var(--ink)"></textarea>
@@ -332,14 +335,15 @@ function stSheet(id){const s=S.st[id]||{color:COLORS[Object.keys(S.st).length%CO
   <label class="chk"><input type="checkbox" name="ag" ${s.ag?'checked':''}>Cours via une agence</label>
   <div id="agw" ${s.ag?'':'hidden'}><label class="f"><span>Nom de l'agence (optionnel)</span><input name="agName" value="${esc(s.agName||'')}" placeholder="Ex. Acadomia"></label><p class="note" style="margin-top:-6px">Mets en tarif ce que l'agence te verse par heure. Ces gains sont comptés à part, versés le 12 du mois suivant.</p></div>
   <span class="note" style="display:block;margin:0 0 6px">Couleur</span><div class="sw">${COLORS.map(c=>`<label style="--c:${c}"><input type="radio" name="color" value="${c}" ${c===s.color?'checked':''} aria-label="Couleur ${c}"></label>`).join('')}</div>
-  <button class="btn">${id?'Enregistrer':'Créer et ajouter un créneau'}</button></form>
-  ${id?`<div class="sec">Créneaux fixes</div>${sl.map(x=>`<div class="slotl" style="${x.to&&x.to<TODAY()?'opacity:.5':''}"><span>${esc(slotTxt(x))}</span><button class="pill" data-eds="${esc(x.id)}">Modifier</button></div>`).join('')||'<p class="note">Aucun créneau : ajoute son cours de la semaine.</p>'}
-  <button class="btn soft" id="addsl" style="margin-top:6px">Ajouter un créneau</button>
+  <button class="btn">${id?'Enregistrer':'Créer l\'élève'}</button></form>
+  ${id?`<div class="sec">Créneaux fixes</div>${sl.map(x=>`<div class="slotl" style="${x.to&&x.to<TODAY()?'opacity:.5':''}"><span>${esc(slotTxt(x))}</span><button class="pill" data-eds="${esc(x.id)}">Modifier</button></div>`).join('')||''}
+  <p class="note" style="margin:${sl.length?'6px':'-4px'} 2px 8px">Pas de créneau fixe ? Pas de souci : ajoute ses cours au fur et à mesure.</p>
+  <div class="two"><button class="btn soft" id="addsl">Créneau fixe</button><button class="btn soft" id="addex">Cours ponctuel</button></div>
   <div class="acts" style="margin-top:18px">${s.arch?'<button class="btn soft" id="react">Réactiver l\'élève</button><button class="btn warn" id="delst">Supprimer définitivement</button>':'<button class="btn warn" id="arch">Archiver (arrête ses cours)</button>'}</div>`:''}`,p=>{
-    const f=p.querySelector('#fs');f.ag.onchange=()=>p.querySelector('#agw').hidden=!f.ag.checked;f.onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(f));const doc={...s,t:'st',id:id||uid('st'),name:d.name.trim(),level:d.level.trim(),rate:Number(d.rate)||0,color:d.color||s.color,ag:!!d.ag,agName:(d.agName||'').trim()};save(doc);if(id){close();toast('Enregistré')}else slSheet(doc.id)};
+    const f=p.querySelector('#fs');f.ag.onchange=()=>p.querySelector('#agw').hidden=!f.ag.checked;f.onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(f));const doc={...s,t:'st',id:id||uid('st'),name:d.name.trim(),level:d.level.trim(),rate:Number(d.rate)||0,color:d.color||s.color,ag:!!d.ag,agName:(d.agName||'').trim()};save(doc);if(id){close();toast('Enregistré')}else{stSheet(doc.id);toast('Élève créé')}};
     p.querySelectorAll('[data-eds]').forEach(b=>b.onclick=()=>slSheet(id,b.dataset.eds));
     const q=s=>p.querySelector(s);
-    if(q('#addsl'))q('#addsl').onclick=()=>slSheet(id);
+    if(q('#addsl'))q('#addsl').onclick=()=>slSheet(id);if(q('#addex'))q('#addex').onclick=()=>exSheet({st:id});
     if(q('#arch'))q('#arch').onclick=()=>{const t=TODAY();for(const x of sl)if(!x.to||x.to>t)save({...x,to:t});save({...s,arch:t});close();toast('Élève archivé, son historique est gardé')};
     if(q('#react'))q('#react').onclick=()=>{const c={...s};delete c.arch;save(c);close()};
     if(q('#delst'))q('#delst').onclick=e=>{const b=e.currentTarget;if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Confirmer : effacer aussi ses cours et paiements';return}
@@ -387,6 +391,12 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t||
   else if(d.allpaid){const a=month,b=new Date(a.getFullYear(),a.getMonth()+1,0),tt=TODAY();for(const o of occs(a,b))if(o.st===d.allpaid&&!o.ag&&!o.paid&&o.status!=='cancel'&&o.date<=tt)setOcc(o,{paid:true});toast('Marqué comme payé')}
   else if(t.id==='fab')exSheet()});
 
+/* theme */
+const MODES=[['auto','Auto','<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/>'],['light','Clair','<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'],['dark','Sombre','<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>']];
+let md='auto';try{md=localStorage.getItem('mes-cours-mode')||'auto'}catch(e){}
+function applyMode(){const m=MODES.find(x=>x[0]===md)||MODES[0];if(md==='auto')document.documentElement.removeAttribute('data-mode');else document.documentElement.dataset.mode=md;$('#mode').innerHTML='<svg viewBox="0 0 24 24">'+m[2]+'</svg>'+m[1]}
+$('#mode').onclick=()=>{md=MODES[(MODES.findIndex(x=>x[0]===md)+1)%3][0];try{localStorage.setItem('mes-cours-mode',md)}catch(e){}applyMode()};
+applyMode();
 /* storage */
 render();
 function goLocal(){if(mode==='db')return;mode='local';try{load(JSON.parse(localStorage.getItem('mes-cours')||'[]'))}catch(e){}loaded=true;render()}
